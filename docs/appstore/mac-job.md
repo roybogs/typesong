@@ -90,7 +90,7 @@ signing key: choose Always Allow.
 ## 5. Store screenshots (local files only, nothing uploaded)
 
 Mac App Store screenshots must be 16:10 at 2880x1800 (or 2560x1600, 1440x900, 1280x800). Save them to
-`~/Documents/Typesong/appstore-media/`.
+`~/Developer/typesong-appstore/build/appstore-media/` (git-ignored).
 
 a. `2-menu-bar.png`: the store edition from step 2 running (`build/Typesong.app/Contents/MacOS/Typesong &`), its
    menu bar menu open over a writing app (TextEdit with a few lines of text). The menu must show only what the store
@@ -102,9 +102,9 @@ Quit the store edition afterwards (by its PID). Do not install it.
 
 ## 6. Store cut of the promo video (local file only)
 
-The promo video is `~/Documents/Typesong/brag-output/brag.mp4` (23 s, 1920x1080, made Sep 26 from a code-built
+The promo video is `~/Developer/_preserved-20261202/documents-typesong-extras/brag-output/brag.mp4` (23 s, 1920x1080, made Sep 26 from a code-built
 composition; `brag-plan.md` beside it says how). Find the composition source and render a store cut to
-`~/Documents/Typesong/appstore-media/app-preview.mp4` with only these changes:
+`~/Developer/typesong-appstore/build/appstore-media/app-preview.mp4` with only these changes:
 - Last scene: replace "Free · Mac · Windows · Linux · Web" with "Free for Mac" (App Store previews may not name
   other platforms).
 - Menu bar scene: the menu must match the store edition (no "Agent music", no "Leave a tip"). If it already does,
