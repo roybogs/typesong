@@ -1,14 +1,14 @@
 # Mac job: build and validate the Typesong Mac App Store edition (no upload, no submission)
 
-For a Codex chat on the Mac (codex-oauth, gpt-6.1-terra, high). Builds the sandboxed store edition from branch
-`claude/project-thread-x6zogk`, proves it runs inside the sandbox, sets up the store signing pieces through the
+For a Codex chat on the Mac (codex-oauth, gpt-6.1-terra, high). Builds the sandboxed store edition from `main`
+(the store code only switches on under -DAPPSTORE), proves it runs inside the sandbox, sets up the store signing pieces through the
 App Store Connect API, then makes a signed .pkg and validates it with Apple.
 
 Hard limits:
 - Do not upload the .pkg, do not run the printed upload line, do not create or edit anything in App Store Connect
   apps (no app record, no listing, no submission). Those wait for Miguel's yes.
 - Never print, copy into the repo or paste anywhere the API private key (.p8), a certificate private key or a p12.
-- Do not push to main. Commits go on `claude/project-thread-x6zogk` only.
+- Commit on `main` locally; do not push (pushing waits for Miguel's yes).
 - Do not touch `~/Developer/typesong-v0.1.1` (it holds the finished, unpublished DMG).
 - Change only the store edition files if something fails to compile; nothing else in the app.
 
@@ -30,8 +30,8 @@ scripts/appstore.sh --dev
 Expected: `DEV OK: the store edition runs sandboxed, loads its page and fonts, and plays.` and log lines showing
 `launch: edition=appstore sandboxed=true`, `selftest: page loaded` and `ticks/5s=...`. It plays a short burst of
 music for about 25 seconds. If `swift build` fails, fix only the compile error in the `storeEdition` code
-(Sources/Typesong/main.swift), commit with a clear message, push with `git push origin HEAD:claude/project-thread-x6zogk`,
-and rerun. Also run plain `scripts/build.sh` once afterwards to prove the direct download build still compiles
+(Sources/Typesong/main.swift), commit on `main` with a clear message
+(no push), and rerun. Also run plain `scripts/build.sh` once afterwards to prove the direct download build still compiles
 (it signs with Apple Development; do not install it).
 
 ## 3. Store signing pieces (App Store Connect API, existing key)
