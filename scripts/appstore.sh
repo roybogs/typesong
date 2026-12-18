@@ -152,7 +152,7 @@ rm -rf "$KEYDIR"
 cat "$OUT/validate.txt"
 if grep -qi "no errors validating" "$OUT/validate.txt"; then
   VALID="passed"
-elif grep -qi "no suitable application records\|application record" "$OUT/validate.txt"; then
+elif grep -qi "no suitable application records\|application record\|Unable to find Apple ID for Bundle ID" "$OUT/validate.txt"; then
   VALID="needs the app record (create Typesong in App Store Connect, then rerun)"
 else
   fail "App Store Connect found problems with the package. They are above and in $OUT/validate.txt"
