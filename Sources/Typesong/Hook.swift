@@ -118,10 +118,40 @@ enum Hook {
 
     // MARK: Setup
 
-    // Adds (or refreshes) Typesong's hooks in ~/.claude/settings.json, pointing at this app. Keeps every other
-    // setting and hook; replaces only earlier Typesong entries. Backs the original file up first (once).
     static let settingsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
 
+    // Claude Code runs the hook long after this copy of the app may be gone: a mounted disk image is ejected, and
+    // macOS runs a freshly downloaded app from a random temporary path (App Translocation). So the hook only ever
+    // points into an Applications folder: this copy if it lives there, else a Typesong already installed there.
+    // nil: there is no such copy, and the caller asks for the app to be moved first.
+    static let applicationsFolders = [.localDomainMask, .userDomainMask].flatMap { FileManager.default.urls(for: .applicationDirectory, in: $0) }   // /Applications, then ~/Applications
+
+    static func command(for bundle: URL = Bundle.main.bundleURL, in folders: [URL] = applicationsFolders) -> String? {
+        let running = bundle.resolvingSymlinksInPath().path
+        let isInstalled = folders.contains { running.hasPrefix($0.resolvingSymlinksInPath().path + "/") }
+        let app = isInstalled ? bundle : folders.map { $0.appendingPathComponent("Typesong.app") }.first(where: canHook)
+        return app.map { "\"\($0.path)/Contents/MacOS/Typesong\" --hook" }
+    }
+
+    // The App Store edition has the same name and bundle ID but no hook mode, so it can't stand in.
+    private static func canHook(_ app: URL) -> Bool {
+        let fm = FileManager.default, contents = app.appendingPathComponent("Contents")
+        return fm.isExecutableFile(atPath: contents.appendingPathComponent("MacOS/Typesong").path)
+            && !["_MASReceipt", "embedded.provisionprofile"].contains { fm.fileExists(atPath: contents.appendingPathComponent($0).path) }
+    }
+
+    static let moveFirst = "This copy of Typesong isn't in your Applications folder, and Claude Code needs it to stay in one place. Quit Typesong, drag it into Applications, open it from there, then choose Connect Claude Code again."
+
+    // The menu's Connect, and `Typesong --connect-claude` (used by the release checks, as on Windows and Linux).
+    static func connect() throws {
+        guard let command = command() else { throw failure(moveFirst) }
+        _ = try install(command: command)
+    }
+
+    static var isConnected: Bool { command().map { isInstalled(command: $0) } ?? false }
+
+    // Adds (or refreshes) Typesong's hooks in ~/.claude/settings.json, running `command`. Keeps every other
+    // setting and hook; replaces only earlier Typesong entries. Backs the original file up first (once).
     static func install(command: String, at url: URL = settingsURL) throws -> URL {
         let fm = FileManager.default
         let target = url.resolvingSymlinksInPath()   // a dotfiles symlink stays a symlink: update the file it points to

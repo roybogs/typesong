@@ -11,7 +11,7 @@ IDENTITY="${TYPESONG_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2
 IDENTITY="${IDENTITY:--}"
 BUNDLE_ID="com.miguelmendoza.typesong"
 VERSION="${TYPESONG_VERSION:-0.1.1}"
-BUILD_NUMBER="$(date +%Y%m%d%H%M)"
+BUILD_NUMBER="${TYPESONG_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"   # release.sh passes the commit's time, so a rebuild matches
 APP="build/Typesong.app"
 
 # TYPESONG_UNIVERSAL=1 (set by release.sh) builds one binary for both Apple Silicon and Intel Macs.
@@ -22,6 +22,7 @@ ARCHS=(--arch arm64)
 STORE="${TYPESONG_APPSTORE:-0}"
 SWIFT_FLAGS=()
 [[ "$STORE" == 1 ]] && SWIFT_FLAGS=(-Xswiftc -DAPPSTORE --build-path .build/appstore)
+[[ -n "${TYPESONG_BUILD_PATH:-}" ]] && SWIFT_FLAGS+=(--build-path "$TYPESONG_BUILD_PATH")   # release.sh: an empty folder, nothing left over
 swift build -c release "${ARCHS[@]}" "${SWIFT_FLAGS[@]}"
 BIN="$(swift build -c release "${ARCHS[@]}" "${SWIFT_FLAGS[@]}" --show-bin-path)/Typesong"
 
