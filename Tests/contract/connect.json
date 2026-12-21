@@ -1,0 +1,34 @@
+{
+  "connect": [
+    {
+      "name": "the user's own hooks stay, even with typesong in the name or folder",
+      "command": "\"/Applications/Typesong.app/Contents/MacOS/Typesong\" --hook",
+      "before": [
+        "echo mine",
+        "typesong-notify --hook",
+        "\"/usr/local/bin/typesong-notify\" --hook",
+        "/home/me/typesong/notify.sh --hook",
+        "\"/Users/me/Typesong/notify\" --hook"
+      ],
+      "kept": [
+        "echo mine",
+        "typesong-notify --hook",
+        "\"/usr/local/bin/typesong-notify\" --hook",
+        "/home/me/typesong/notify.sh --hook",
+        "\"/Users/me/Typesong/notify\" --hook"
+      ]
+    },
+    {
+      "name": "Typesong's own earlier hooks are replaced, not doubled",
+      "command": "\"/Applications/Typesong.app/Contents/MacOS/Typesong\" --hook",
+      "before": [
+        "\"/Volumes/Typesong/Typesong.app/Contents/MacOS/Typesong\" --hook",
+        "/Applications/Typesong.app/Contents/MacOS/Typesong --hook",
+        "python3 \"/Users/me/typesong/agent/claude-hook.py\"",
+        "echo mine",
+        "\"/Applications/Typesong.app/Contents/MacOS/Typesong\" --hook"
+      ],
+      "kept": ["echo mine"]
+    }
+  ]
+}

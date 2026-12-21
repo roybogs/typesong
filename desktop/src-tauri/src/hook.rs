@@ -189,13 +189,27 @@ pub fn is_installed() -> bool {
     })
 }
 
+/// Is this hook one of Typesong's own (any earlier version or place), rather than the user's? The program itself has
+/// to be Typesong: a name or folder that merely contains "typesong" (`typesong-notify --hook`) is someone else's.
+fn ours(command: &str) -> bool {
+    if command.contains("claude-hook.py") {
+        return true; // the Python hook from early builds
+    }
+    let Some(program) = command.strip_suffix(" --hook") else { return false };
+    let name = program.trim_matches('"').rsplit(['/', '\\']).next().unwrap_or("").to_lowercase();
+    // an AppImage carries its version in its name: Typesong_0.1.1_amd64.AppImage
+    name == "typesong" || name == "typesong.exe" || name.starts_with("typesong_") && name.ends_with(".appimage")
+}
+
+pub fn install() -> Result<(), String> {
+    install_at(&settings_path().ok_or("no home folder")?, &command().ok_or("can't find the Typesong program")?)
+}
+
 /// Adds (or refreshes) Typesong's hooks in ~/.claude/settings.json. Keeps every other setting and hook, replaces
 /// only earlier Typesong entries, and saves the original file once as settings.json.before-typesong.
-pub fn install() -> Result<(), String> {
-    let path = settings_path().ok_or("no home folder")?;
-    let cmd = command().ok_or("can't find the Typesong program")?;
+fn install_at(path: &Path, cmd: &str) -> Result<(), String> {
     // a dotfiles symlink stays a symlink: update the file it points to
-    let path: PathBuf = fs::canonicalize(&path).unwrap_or(path);
+    let path: PathBuf = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let mut settings = json!({});
     let original = match fs::read_to_string(&path) {
         Ok(text) => Some(text),
@@ -213,10 +227,8 @@ pub fn install() -> Result<(), String> {
             restrict(&backup); // it may hold API keys
         }
     }
-    let ours = |h: &Value| {
-        let c = h["command"].as_str().unwrap_or("");
-        c.contains("claude-hook.py") || c.ends_with("--hook") && c.to_lowercase().contains("typesong")
-    };
+    // The same command again is always ours, even from an AppImage the user renamed.
+    let ours = |h: &Value| h["command"].as_str().is_some_and(|c| c == cmd || ours(c));
     // Never guess at a shape we don't recognize: leave the file alone rather than drop someone's hooks.
     let hooks = settings.as_object_mut().unwrap().entry("hooks").or_insert_with(|| json!({}));
     if !hooks.is_object() {
@@ -256,4 +268,51 @@ fn restrict(path: &Path) {
     }
     #[cfg(not(unix))]
     let _ = path;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract;
+
+    /// The Stop hooks left after connecting `cmd` over a settings file that already has `before`.
+    fn connect(before: &[Value], cmd: &str) -> Vec<Value> {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("typesong-hook-{}-{n}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let hooks: Vec<Value> = before.iter().map(|c| json!({"type": "command", "command": c})).collect();
+        fs::write(&path, json!({"hooks": {"Stop": [{"hooks": hooks}]}}).to_string()).unwrap();
+        install_at(&path, cmd).unwrap();
+        let after: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let groups = after["hooks"]["Stop"].as_array().unwrap();
+        groups.iter().flat_map(|g| g["hooks"].as_array().unwrap()).map(|h| h["command"].clone()).collect()
+    }
+
+    #[test]
+    fn connect_keeps_other_hooks() {
+        for c in contract::list(&contract::load("connect.json"), "connect") {
+            let cmd = c["command"].as_str().unwrap();
+            let mut want = c["kept"].as_array().unwrap().clone();
+            want.push(json!(cmd));
+            assert_eq!(connect(c["before"].as_array().unwrap(), cmd), want, "{}", c["name"]);
+        }
+    }
+
+    /// The places this host's own copies live, which the Mac never has.
+    #[test]
+    fn earlier_copies_are_replaced() {
+        let new = r#""/usr/bin/typesong" --hook"#;
+        for old in [
+            r#""C:\Users\me\AppData\Local\Typesong\typesong.exe" --hook"#,
+            r#""/home/me/Apps/Typesong_0.1.0_amd64.AppImage" --hook"#,
+            new,
+        ] {
+            assert_eq!(connect(&[json!(old)], new), [json!(new)], "{old}");
+        }
+        let renamed = r#""/home/me/Apps/music.AppImage" --hook"#;
+        assert_eq!(connect(&[json!(renamed)], renamed), [json!(renamed)]);
+    }
 }

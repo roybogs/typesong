@@ -5,8 +5,8 @@ implement the agent door and the Codex watcher. The JSON files
 here are the cases both must agree on. Each host runs every case:
 
 - Swift: `swift test` (Tests/TypesongTests/ContractTests.swift)
-- Rust: `cargo test` in desktop/src-tauri
-  (tests in agent_server.rs and codex.rs, loader in contract.rs)
+- Rust: `cargo test` in desktop/src-tauri (tests in
+  agent_server.rs, codex.rs and hook.rs, loader in contract.rs)
 
 CI runs both on every pull request
 (.github/workflows/contract.yml).
@@ -24,6 +24,9 @@ both hosts pass it.
 - `codex.json`: Codex session-file rows and the events they
   play, tool-name mapping, the newest-text limit, and session
   ids from file names.
+- `connect.json`: Connect Claude Code. `before` are the Stop
+  hooks already in the user's settings, `command` is the one
+  being connected, `kept` are the ones that must survive.
 
 ## Helpers inside the JSON
 
@@ -41,7 +44,6 @@ both hosts pass it.
 - A header sent twice: Swift uses the last copy, Rust the first.
 - Codex reply content with a non-object item: Swift drops the
   whole reply, Rust plays the other items.
-- The Connect Claude Code settings merge and the hook's events
-  live in Hook.swift and hook.rs and are not covered here yet.
-  The two hosts already differ on which existing hooks count as
-  Typesong's own (Rust also removes a `typesong-notify --hook`).
+- The hook's events, and the rest of the Connect Claude Code
+  settings merge (odd shapes, backup, permissions), live in
+  Hook.swift and hook.rs and are not covered here yet.
