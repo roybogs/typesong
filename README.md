@@ -40,7 +40,8 @@ a short motif, and a chord tells you when it's done. Turn on **Agent music (Beta
 
 - **[Claude Code](https://claude.com/claude-code):** choose **Connect Claude Code**. That adds Typesong's hooks to
   `~/.claude/settings.json` (your other settings are kept, and the original file is saved as
-  `settings.json.before-typesong`). New Claude Code chats will play; chats already open need a restart.
+  `settings.json.before-typesong`). New Claude Code chats will play; chats already open need a restart. On a Mac,
+  Typesong has to be in your Applications folder first: run from the disk image, it asks you to move it.
 - **[Codex](https://github.com/openai/codex):** nothing to set up. Codex (the CLI, the IDE extension and the app)
   writes each session to `~/.codex/sessions` as it works, and Typesong follows those files. Codex's own settings are
   never touched.
@@ -67,9 +68,11 @@ Monitoring** permission the first time. Quit Typesong from its menu before reins
 
 Signing: the build uses your first "Apple Development" certificate if you have one, so the permission survives
 rebuilds. Without one it signs ad hoc, and macOS asks for the permission again after each rebuild.
-`scripts/release.sh <version>` makes a notarized DMG for Apple Silicon and Intel from the `v<version>` tag (needs full
-Xcode, a Developer ID certificate and a notarytool profile). `scripts/release.sh <version> --check` only says what is
-missing.
+`scripts/release.sh <version>` tests, builds, signs, notarizes and packs a DMG for Apple Silicon and Intel from the
+`v<version>` tag, then opens the DMG and checks the app inside (needs full Xcode, a Developer ID certificate and a
+notarytool profile). `--check` only says what is missing. `--no-notarize` rehearses all of it from any commit without
+sending anything to Apple's notary; GitHub Actions does that on a clean Mac for every change
+(`.github/workflows/mac.yml`).
 
 ### Windows and Linux
 

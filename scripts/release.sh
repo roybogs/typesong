@@ -132,7 +132,7 @@ check_dmg() {
 
 echo "==> Running the tests"
 swift test > "$OUT/tests.txt" 2>&1 || { grep -E "error:" "$OUT/tests.txt" >&2 || tail -20 "$OUT/tests.txt" >&2; fail "The tests did not pass. See $OUT/tests.txt"; }
-grep -m1 "Executed [1-9]" "$OUT/tests.txt" || fail "No tests ran. See $OUT/tests.txt"
+grep "Executed [1-9]" "$OUT/tests.txt" | tail -1 | grep . || fail "No tests ran. See $OUT/tests.txt"
 
 echo "==> Building $VERSION for Apple Silicon and Intel"
 rm -rf .build/dmg
