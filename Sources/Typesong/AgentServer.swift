@@ -83,10 +83,7 @@ final class AgentServer {
                 case .rejected(let status):
                     reply(status)
                 case .accepted(let body):
-                    if let json = try? JSONSerialization.jsonObject(with: body) {
-                        let list = (json as? [Any]) ?? [json]
-                        list.prefix(Self.maxEvents).compactMap(Self.clean).forEach { self?.onEvent($0) }
-                    }
+                    Self.events(fromBody: body).forEach { self?.onEvent($0) }
                     reply("204 No Content")
                 }
             }
@@ -94,11 +91,11 @@ final class AgentServer {
         readMore()
     }
 
-    private enum Request { case incomplete, rejected(String), accepted(Data) }
+    enum Request { case incomplete, rejected(String), accepted(Data) }
 
     // Minimal HTTP: wait for the headers and Content-Length bytes of body. Only POST /event with a JSON body, from
     // a tool on this machine rather than a web page, is accepted.
-    private static func parse(_ data: Data) -> Request {
+    static func parse(_ data: Data) -> Request {
         guard let headerEnd = data.range(of: Data("\r\n\r\n".utf8)) else {
             return data.count > maxHeader ? .rejected("431 Request Header Fields Too Large") : .incomplete
         }
@@ -127,8 +124,15 @@ final class AgentServer {
         return .accepted(data.subdata(in: bodyStart..<(bodyStart + length)))
     }
 
+    // One event or a list of them; at most 100 per request, each cleaned. Anything else plays nothing.
+    static func events(fromBody body: Data) -> [[String: Any]] {
+        guard let json = try? JSONSerialization.jsonObject(with: body) else { return [] }
+        let list = (json as? [Any]) ?? [json]
+        return list.prefix(maxEvents).compactMap(clean)
+    }
+
     // Only the fields the page uses, as strings of a sane length.
-    private static func clean(_ item: Any) -> [String: Any]? {
+    static func clean(_ item: Any) -> [String: Any]? {
         guard let e = item as? [String: Any], let type = e["type"] as? String, !type.isEmpty else { return nil }
         var out: [String: Any] = ["type": String(type.prefix(32))]
         for (key, max) in [("session", 200), ("text", 20_000), ("tool", 100)] {

@@ -237,3 +237,42 @@ fn session_id(path: &Path) -> String {
     let skip = stem.chars().count().saturating_sub(36);
     stem.chars().skip(skip).collect()
 }
+
+/// The shared cases in Tests/contract/codex.json; the Mac host runs the same file.
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    use crate::contract::{list, load, same};
+
+    #[test]
+    fn lines() {
+        for c in list(&load("codex.json"), "lines") {
+            same(&events_of(&c["row"]), &c["events"], c["name"].as_str().unwrap_or("?"));
+        }
+    }
+
+    #[test]
+    fn tool_names() {
+        for c in list(&load("codex.json"), "tool_names") {
+            let name = c["name"].as_str().unwrap_or("");
+            assert_eq!(tool_name(name, c["namespace"].as_str()), c["want"].as_str().unwrap_or(""), "{name}");
+        }
+    }
+
+    #[test]
+    fn newest_text_limit() {
+        for c in list(&load("codex.json"), "newest_text") {
+            let events = c["events"].as_array().cloned().unwrap_or_default();
+            let got = newest_text(events, c["keep"].as_u64().unwrap_or(0) as usize);
+            same(&got, &c["want"], c["name"].as_str().unwrap_or("?"));
+        }
+    }
+
+    #[test]
+    fn session_ids() {
+        for c in list(&load("codex.json"), "session_ids") {
+            let path = c["path"].as_str().unwrap_or("");
+            assert_eq!(session_id(Path::new(path)), c["want"].as_str().unwrap_or(""), "{path}");
+        }
+    }
+}

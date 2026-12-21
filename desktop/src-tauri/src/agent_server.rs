@@ -80,14 +80,8 @@ fn serve(app: &AppHandle, mut s: TcpStream) {
     };
     let status = match outcome {
         Parsed::Accepted(body) => {
-            if let Ok(v) = serde_json::from_slice::<Value>(&body) {
-                let events = match v {
-                    Value::Array(a) => a,
-                    other => vec![other],
-                };
-                for e in events.iter().take(MAX_EVENTS).filter_map(clean) {
-                    crate::agent_event(app, &e);
-                }
+            for e in events_from_body(&body) {
+                crate::agent_event(app, &e);
             }
             "204 No Content"
         }
@@ -148,6 +142,16 @@ fn parse(data: &[u8]) -> Parsed {
     Parsed::Accepted(body[..len].to_vec())
 }
 
+/// One event or a list of them; at most 100 per request, each cleaned. Anything else plays nothing.
+fn events_from_body(body: &[u8]) -> Vec<Value> {
+    let Ok(v) = serde_json::from_slice::<Value>(body) else { return vec![] };
+    let events = match v {
+        Value::Array(a) => a,
+        other => vec![other],
+    };
+    events.iter().take(MAX_EVENTS).filter_map(clean).collect()
+}
+
 /// Only the fields the page uses, as strings of a sane length.
 fn clean(e: &Value) -> Option<Value> {
     let kind = e.get("type")?.as_str().filter(|t| !t.is_empty())?;
@@ -159,4 +163,47 @@ fn clean(e: &Value) -> Option<Value> {
         }
     }
     Some(Value::Object(out))
+}
+
+/// The shared cases in Tests/contract/agent-door.json; the Mac host runs the same file.
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    use crate::contract::{list, load, same};
+
+    #[test]
+    fn requests() {
+        let cases = list(&load("agent-door.json"), "requests");
+        for c in &cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let request = match &c["request"] {
+                Value::Array(parts) => parts.iter().filter_map(Value::as_str).collect::<String>(),
+                v => v.as_str().unwrap_or("").to_string(),
+            };
+            let want = c["status"].as_str().unwrap_or("");
+            match parse(request.as_bytes()) {
+                Parsed::Incomplete => assert_eq!("incomplete", want, "{name}"),
+                Parsed::Rejected(status) => assert_eq!(&status[..3], want, "{name}"),
+                Parsed::Accepted(body) => {
+                    assert_eq!("204", want, "{name}");
+                    if !c["events"].is_null() {
+                        same(&events_from_body(&body), &c["events"], name);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bodies() {
+        let cases = list(&load("agent-door.json"), "bodies");
+        for c in &cases {
+            let name = c["name"].as_str().unwrap_or("?");
+            let got = events_from_body(&serde_json::to_vec(&c["body"]).unwrap());
+            match c["count"].as_u64() {
+                Some(n) => assert_eq!(got.len() as u64, n, "{name}"),
+                None => same(&got, &c["events"], name),
+            }
+        }
+    }
 }

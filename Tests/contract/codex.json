@@ -1,0 +1,429 @@
+{
+ "about": "Codex session-file contract. Both hosts run these cases: Sources/Typesong/CodexWatcher.swift and desktop/src-tauri/src/codex.rs. See Tests/contract/README.md for the format.",
+ "lines": [
+  {
+   "name": "a turn starting is a prompt",
+   "row": {
+    "type": "event_msg",
+    "payload": {
+     "type": "task_started"
+    }
+   },
+   "events": [
+    {
+     "type": "prompt"
+    }
+   ]
+  },
+  {
+   "name": "a turn ending is a stop",
+   "row": {
+    "type": "event_msg",
+    "payload": {
+     "type": "task_complete"
+    }
+   },
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "an aborted turn is a stop",
+   "row": {
+    "type": "event_msg",
+    "payload": {
+     "type": "turn_aborted"
+    }
+   },
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "a function call is a tool",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "function_call",
+     "name": "exec_command"
+    }
+   },
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Bash"
+    }
+   ]
+  },
+  {
+   "name": "a custom tool call is a tool",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "custom_tool_call",
+     "name": "apply_patch"
+    }
+   },
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Edit"
+    }
+   ]
+  },
+  {
+   "name": "a tool call with no name is 'tool'",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "function_call"
+    }
+   },
+   "events": [
+    {
+     "type": "tool",
+     "tool": "tool"
+    }
+   ]
+  },
+  {
+   "name": "an MCP tool keeps its server name",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "function_call",
+     "name": "search_issues",
+     "namespace": "mcp__github"
+    }
+   },
+   "events": [
+    {
+     "type": "tool",
+     "tool": "github.search_issues"
+    }
+   ]
+  },
+  {
+   "name": "assistant reply text plays, other content does not",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "First."
+      },
+      {
+       "type": "input_text",
+       "text": "not ours"
+      },
+      {
+       "type": "output_text",
+       "text": ""
+      },
+      {
+       "type": "output_text",
+       "text": "Second."
+      }
+     ]
+    }
+   },
+   "events": [
+    {
+     "type": "text",
+     "text": "First."
+    },
+    {
+     "type": "text",
+     "text": "Second."
+    }
+   ]
+  },
+  {
+   "name": "the user's message is silent",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "hi"
+      }
+     ]
+    }
+   },
+   "events": []
+  },
+  {
+   "name": "reasoning summaries play as thinking",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "reasoning",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "Plan it."
+      },
+      {
+       "text": ""
+      }
+     ]
+    }
+   },
+   "events": [
+    {
+     "type": "thinking",
+     "text": "Plan it."
+    }
+   ]
+  },
+  {
+   "name": "reply text is cut to 4000 characters",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": {
+        "$repeat": "r",
+        "times": 4010
+       }
+      }
+     ]
+    }
+   },
+   "events": [
+    {
+     "type": "text",
+     "text": {
+      "$repeat": "r",
+      "times": 4000
+     }
+    }
+   ]
+  },
+  {
+   "name": "tool output is silent",
+   "row": {
+    "type": "response_item",
+    "payload": {
+     "type": "function_call_output",
+     "output": "lots"
+    }
+   },
+   "events": []
+  },
+  {
+   "name": "a row with no payload is silent",
+   "row": {
+    "type": "session_meta"
+   },
+   "events": []
+  },
+  {
+   "name": "an unknown event is silent",
+   "row": {
+    "type": "event_msg",
+    "payload": {
+     "type": "token_count"
+    }
+   },
+   "events": []
+  }
+ ],
+ "tool_names": [
+  {
+   "name": "exec",
+   "namespace": null,
+   "want": "Bash"
+  },
+  {
+   "name": "exec_command",
+   "namespace": null,
+   "want": "Bash"
+  },
+  {
+   "name": "shell",
+   "namespace": null,
+   "want": "Bash"
+  },
+  {
+   "name": "local_shell",
+   "namespace": null,
+   "want": "Bash"
+  },
+  {
+   "name": "apply_patch",
+   "namespace": null,
+   "want": "Edit"
+  },
+  {
+   "name": "view_image",
+   "namespace": null,
+   "want": "Read"
+  },
+  {
+   "name": "read_file",
+   "namespace": null,
+   "want": "Read"
+  },
+  {
+   "name": "web_search",
+   "namespace": null,
+   "want": "WebSearch"
+  },
+  {
+   "name": "search",
+   "namespace": null,
+   "want": "WebSearch"
+  },
+  {
+   "name": "update_plan",
+   "namespace": null,
+   "want": "update_plan"
+  },
+  {
+   "name": "update_plan",
+   "namespace": "functions",
+   "want": "update_plan"
+  },
+  {
+   "name": "update_plan",
+   "namespace": "",
+   "want": "update_plan"
+  },
+  {
+   "name": "query",
+   "namespace": "mcp__linear",
+   "want": "linear.query"
+  },
+  {
+   "name": "query",
+   "namespace": "tools",
+   "want": "tools.query"
+  },
+  {
+   "name": "exec",
+   "namespace": "mcp__x",
+   "want": "Bash"
+  }
+ ],
+ "newest_text": [
+  {
+   "name": "tool and turn events always play, only the newest text does",
+   "keep": 2,
+   "events": [
+    {
+     "type": "prompt"
+    },
+    {
+     "type": "text",
+     "text": "1"
+    },
+    {
+     "type": "tool",
+     "tool": "Bash"
+    },
+    {
+     "type": "text",
+     "text": "2"
+    },
+    {
+     "type": "thinking",
+     "text": "3"
+    },
+    {
+     "type": "text",
+     "text": "4"
+    },
+    {
+     "type": "stop"
+    }
+   ],
+   "want": [
+    {
+     "type": "prompt"
+    },
+    {
+     "type": "tool",
+     "tool": "Bash"
+    },
+    {
+     "type": "thinking",
+     "text": "3"
+    },
+    {
+     "type": "text",
+     "text": "4"
+    },
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "fewer text blocks than the limit all play",
+   "keep": 6,
+   "events": [
+    {
+     "type": "text",
+     "text": "1"
+    },
+    {
+     "type": "text",
+     "text": "2"
+    }
+   ],
+   "want": [
+    {
+     "type": "text",
+     "text": "1"
+    },
+    {
+     "type": "text",
+     "text": "2"
+    }
+   ]
+  },
+  {
+   "name": "a limit of 0 keeps no text",
+   "keep": 0,
+   "events": [
+    {
+     "type": "text",
+     "text": "1"
+    },
+    {
+     "type": "stop"
+    }
+   ],
+   "want": [
+    {
+     "type": "stop"
+    }
+   ]
+  }
+ ],
+ "session_ids": [
+  {
+   "path": "/home/u/.codex/sessions/2026/09/27/rollout-2026-09-27T14-44-17-01a0e4d3-71a7-7a73-a7e9-8acad82783f4.jsonl",
+   "want": "01a0e4d3-71a7-7a73-a7e9-8acad82783f4"
+  },
+  {
+   "path": "/tmp/short.jsonl",
+   "want": "short"
+  }
+ ]
+}

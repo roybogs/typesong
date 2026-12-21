@@ -8,6 +8,8 @@
 
 mod agent_server;
 mod codex;
+#[cfg(test)]
+mod contract;
 mod hook;
 #[cfg(target_os = "linux")]
 mod keys_linux;
