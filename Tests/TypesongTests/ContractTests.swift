@@ -66,6 +66,25 @@ final class ContractTests: XCTestCase {
         }
     }
 
+    // MARK: Connect Claude Code
+
+    func testConnectKeepsOtherHooks() throws {
+        let cases = try XCTUnwrap(load("connect.json")["connect"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("typesong-\(UUID().uuidString).json")
+        let backup = file.appendingPathExtension("before-typesong")
+        defer { for f in [file, backup] { try? FileManager.default.removeItem(at: f) } }
+        for c in cases {
+            let command = try XCTUnwrap(c["command"] as? String), before = try XCTUnwrap(c["before"] as? [String])
+            let settings = ["hooks": ["Stop": [["hooks": before.map { ["type": "command", "command": $0] }]]]]
+            try JSONSerialization.data(withJSONObject: settings).write(to: file)
+            _ = try Hook.install(command: command, at: file)
+            let after = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: [String: [[String: [[String: Any]]]]]]
+            let got = try XCTUnwrap(after?["hooks"]?["Stop"]).flatMap { ($0["hooks"] ?? []).compactMap { $0["command"] as? String } }
+            XCTAssertEqual(got, try XCTUnwrap(c["kept"] as? [String]) + [command], c["name"] as? String ?? "?")
+        }
+    }
+
     // MARK: Codex
 
     func testCodexLines() throws {
