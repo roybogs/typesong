@@ -1,0 +1,62 @@
+name: Contract tests (Mac and Windows/Linux hosts)
+
+# Both hosts run the same cases in Tests/contract, so the Swift and Rust
+# copies of the agent door and Codex watcher can't drift apart unnoticed.
+on:
+  pull_request:
+    paths:
+      - "Tests/**"
+      - "Sources/**"
+      - "Package.swift"
+      - "desktop/src-tauri/**"
+      - ".github/workflows/contract.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Tests/**"
+      - "Sources/**"
+      - "Package.swift"
+      - "desktop/src-tauri/**"
+      - ".github/workflows/contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust host (cargo test)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System libraries the Tauri crate links against
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
+            libssl-dev libx11-dev libxtst-dev libxi-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Prepare engine page (the build needs it)
+        run: desktop/scripts/prepare-engine.sh
+
+      - name: Contract tests
+        working-directory: desktop/src-tauri
+        run: cargo test --locked
+
+  swift:
+    name: Mac host (swift test)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Contract tests
+        run: swift test

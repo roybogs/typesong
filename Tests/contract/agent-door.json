@@ -1,0 +1,770 @@
+{
+ "about": "Agent door contract (127.0.0.1:47321). Both hosts run these cases: Sources/Typesong/AgentServer.swift and desktop/src-tauri/src/agent_server.rs. See Tests/contract/README.md for the format.",
+ "requests": [
+  {
+   "name": "one event is accepted",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "204",
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "a list of events is accepted in order",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 163\r\n\r\n[{\"type\":\"prompt\",\"session\":\"ci\"},{\"type\":\"text\",\"text\":\"Hello there.\",\"session\":\"ci\"},{\"type\":\"tool\",\"tool\":\"Bash\",\"session\":\"ci\"},{\"type\":\"stop\",\"session\":\"ci\"}]",
+   "status": "204",
+   "events": [
+    {
+     "type": "prompt",
+     "session": "ci"
+    },
+    {
+     "type": "text",
+     "text": "Hello there.",
+     "session": "ci"
+    },
+    {
+     "type": "tool",
+     "tool": "Bash",
+     "session": "ci"
+    },
+    {
+     "type": "stop",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "a web page (Origin header) is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nOrigin: https://example.com\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "403"
+  },
+  {
+   "name": "Origin is refused before a bad length",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nOrigin: null\r\nContent-Type: application/json\r\nContent-Length: -5\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "403"
+  },
+  {
+   "name": "plain text is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: text/plain\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "415"
+  },
+  {
+   "name": "no Content-Type is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "415"
+  },
+  {
+   "name": "JSON with a charset is accepted",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "204",
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "header names and values ignore case",
+   "request": "POST /event HTTP/1.1\r\nHOST: 127.0.0.1:47321\r\ncontent-type: Application/JSON\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "204",
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "a negative length is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: -5\r\n\r\n",
+   "status": "413"
+  },
+  {
+   "name": "a length that is not a number is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: ten\r\n\r\n",
+   "status": "413"
+  },
+  {
+   "name": "a body over 1 MB is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 1000001\r\n\r\n",
+   "status": "413"
+  },
+  {
+   "name": "a body of exactly 1 MB is waited for",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 1000000\r\n\r\n",
+   "status": "incomplete"
+  },
+  {
+   "name": "another path is not found",
+   "request": "POST /other HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "404"
+  },
+  {
+   "name": "GET is not found",
+   "request": "GET / HTTP/1.1\r\nHost: 127.0.0.1:47321\r\n\r\n",
+   "status": "404"
+  },
+  {
+   "name": "the path check comes before the Origin check",
+   "request": "GET /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nOrigin: https://example.com\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "404"
+  },
+  {
+   "name": "a foreign Host is refused (DNS rebinding)",
+   "request": "POST /event HTTP/1.1\r\nHost: evil.example\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "403"
+  },
+  {
+   "name": "loopback on another port is refused",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:9999\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "403"
+  },
+  {
+   "name": "localhost with the port is accepted",
+   "request": "POST /event HTTP/1.1\r\nHost: localhost:47321\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "204",
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "plain localhost is accepted",
+   "request": "POST /event HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "204",
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "no Host header is accepted",
+   "request": "POST /event HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 44\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "204",
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "ci"
+    }
+   ]
+  },
+  {
+   "name": "headers still arriving wait",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1\r\n",
+   "status": "incomplete"
+  },
+  {
+   "name": "a body still arriving waits",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 54\r\n\r\n{\"type\":\"tool\",\"tool\":\"Read\",\"session\":\"ci\"}",
+   "status": "incomplete"
+  },
+  {
+   "name": "bytes past the length are ignored",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 15\r\n\r\n{\"type\":\"stop\"}garbage",
+   "status": "204",
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "no Content-Length means an empty body",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\n\r\n",
+   "status": "204",
+   "events": []
+  },
+  {
+   "name": "a body that is not JSON is accepted and plays nothing",
+   "request": "POST /event HTTP/1.1\r\nHost: 127.0.0.1:47321\r\nContent-Type: application/json\r\nContent-Length: 9\r\n\r\n{not json",
+   "status": "204",
+   "events": []
+  },
+  {
+   "name": "headers over 16 KB with no end are refused",
+   "request": [
+    "POST /event HTTP/1.1\r\nX-Pad: ",
+    {
+     "$repeat": "a",
+     "times": 17000
+    }
+   ],
+   "status": "431"
+  },
+  {
+   "name": "headers just under 16 KB with no end wait",
+   "request": [
+    "POST /event HTTP/1.1\r\nX-Pad: ",
+    {
+     "$repeat": "a",
+     "times": 16000
+    }
+   ],
+   "status": "incomplete"
+  }
+ ],
+ "bodies": [
+  {
+   "name": "fields the page does not use are dropped",
+   "body": {
+    "type": "tool",
+    "tool": "Read",
+    "session": "s",
+    "extra": 1,
+    "path": "/etc/passwd"
+   },
+   "events": [
+    {
+     "type": "tool",
+     "tool": "Read",
+     "session": "s"
+    }
+   ]
+  },
+  {
+   "name": "an event with no type is dropped",
+   "body": [
+    {
+     "tool": "Read"
+    },
+    {
+     "type": "stop"
+    }
+   ],
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "an empty type is dropped",
+   "body": [
+    {
+     "type": ""
+    },
+    {
+     "type": "stop"
+    }
+   ],
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "a type that is not a string is dropped",
+   "body": [
+    {
+     "type": 5
+    },
+    {
+     "type": true
+    },
+    {
+     "type": "stop"
+    }
+   ],
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "empty strings are left out",
+   "body": {
+    "type": "text",
+    "text": "",
+    "session": "",
+    "tool": ""
+   },
+   "events": [
+    {
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "values that are not strings are left out",
+   "body": {
+    "type": "prompt",
+    "session": 5,
+    "text": [
+     "a"
+    ],
+    "tool": null
+   },
+   "events": [
+    {
+     "type": "prompt"
+    }
+   ]
+  },
+  {
+   "name": "items that are not objects are skipped",
+   "body": [
+    1,
+    "x",
+    null,
+    [
+     {
+      "type": "tool"
+     }
+    ],
+    {
+     "type": "stop"
+    }
+   ],
+   "events": [
+    {
+     "type": "stop"
+    }
+   ]
+  },
+  {
+   "name": "a bare string plays nothing",
+   "body": "hello",
+   "events": []
+  },
+  {
+   "name": "a bare number plays nothing",
+   "body": 5,
+   "events": []
+  },
+  {
+   "name": "an empty list plays nothing",
+   "body": [],
+   "events": []
+  },
+  {
+   "name": "type is cut to 32 characters",
+   "body": {
+    "type": {
+     "$repeat": "a",
+     "times": 40
+    }
+   },
+   "events": [
+    {
+     "type": {
+      "$repeat": "a",
+      "times": 32
+     }
+    }
+   ]
+  },
+  {
+   "name": "session is cut to 200 characters",
+   "body": {
+    "type": "x",
+    "session": {
+     "$repeat": "s",
+     "times": 250
+    }
+   },
+   "events": [
+    {
+     "type": "x",
+     "session": {
+      "$repeat": "s",
+      "times": 200
+     }
+    }
+   ]
+  },
+  {
+   "name": "tool is cut to 100 characters",
+   "body": {
+    "type": "tool",
+    "tool": {
+     "$repeat": "t",
+     "times": 150
+    }
+   },
+   "events": [
+    {
+     "type": "tool",
+     "tool": {
+      "$repeat": "t",
+      "times": 100
+     }
+    }
+   ]
+  },
+  {
+   "name": "text is cut to 20000 characters",
+   "body": {
+    "type": "text",
+    "text": {
+     "$repeat": "w",
+     "times": 20005
+    }
+   },
+   "events": [
+    {
+     "type": "text",
+     "text": {
+      "$repeat": "w",
+      "times": 20000
+     }
+    }
+   ]
+  },
+  {
+   "name": "cutting counts characters, not bytes",
+   "body": {
+    "type": "text",
+    "text": {
+     "$repeat": "é",
+     "times": 20005
+    }
+   },
+   "events": [
+    {
+     "type": "text",
+     "text": {
+      "$repeat": "é",
+      "times": 20000
+     }
+    }
+   ]
+  },
+  {
+   "name": "at most 100 events per request",
+   "body": {
+    "$list": {
+     "type": "tool",
+     "tool": "Read"
+    },
+    "times": 105
+   },
+   "count": 100
+  },
+  {
+   "name": "the 100 are the first 100, so skipped items still count",
+   "body": [
+    {
+     "type": ""
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "tool"
+    },
+    {
+     "type": "stop"
+    }
+   ],
+   "count": 99
+  }
+ ]
+}
