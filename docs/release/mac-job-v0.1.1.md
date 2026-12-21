@@ -1,5 +1,8 @@
 # Mac job: build the Typesong 0.1.1 DMG (no upload)
 
+> Done Dec 18 2026, kept as a record. For any later version: rehearse with `scripts/release.sh <version> --no-notarize`,
+> tag, then `scripts/release.sh <version>`.
+
 For the Mac loop. Builds, signs, notarizes and staples the DMG from the v0.1.1 tag. Uploads and publishes
 nothing, installs nothing, and changes no keychain item. Notarization takes a few minutes per submission.
 

@@ -1,0 +1,52 @@
+name: Mac build and DMG check
+
+# The release script, run on a clean Mac without a certificate: tests, universal build, DMG, and the checks on the
+# app inside it. Then the app is installed from the DMG the way a person would, connected to Claude Code and self-tested.
+on:
+  pull_request:
+    paths: &paths
+      - "Sources/**"
+      - "Engine/**"
+      - "Tests/**"
+      - "Package.swift"
+      - "scripts/**"
+      - "desktop/src-tauri/icons/**"
+      - ".github/workflows/mac.yml"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test, build, pack and check the DMG (signed ad hoc, nothing sent to Apple)
+        run: TYPESONG_SIGN_IDENTITY=- scripts/release.sh 0.0.0 --no-notarize
+
+      - name: Install from the DMG and connect Claude Code
+        run: |
+          hdiutil attach -quiet -nobrowse build/release-test/Typesong-0.0.0.dmg
+          ditto /Volumes/Typesong/Typesong.app /Applications/Typesong.app
+          export CFFIXED_USER_HOME="$(mktemp -d)"
+          want='"/Applications/Typesong.app/Contents/MacOS/Typesong" --hook'
+          for from in /Applications /Volumes/Typesong; do   # once installed, even the copy on the DMG connects the installed one
+            "$from/Typesong.app/Contents/MacOS/Typesong" --connect-claude
+            jq -e --arg want "$want" '(.hooks|length==7) and ([.hooks[][].hooks[].command] | length==7 and all(. == $want))' "$CFFIXED_USER_HOME/.claude/settings.json"
+          done
+          hdiutil detach -quiet /Volumes/Typesong
+
+      - name: Self-test the installed app (25 s, synthetic typing)
+        run: |
+          /Applications/Typesong.app/Contents/MacOS/Typesong --selftest & app=$!
+          sleep 25; kill $app
+          log="$HOME/Library/Logs/Typesong/health.log"; cat "$log"
+          grep -q "selftest: page loaded" "$log" || { echo "::error::engine page never loaded"; exit 1; }
+          best=$(grep -o 'ticks/5s=[0-9]*' "$log" | cut -d= -f2 | sort -n | tail -1)
+          [ "${best:-0}" -ge 180 ] || { echo "::error::clock too slow: ${best:-0} ticks in 5 s (want about 200)"; exit 1; }

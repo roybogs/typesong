@@ -206,14 +206,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         refreshIcon()
         // Offer to connect Claude Code only to someone who has it (Codex needs no setup).
         let hasClaude = FileManager.default.fileExists(atPath: Hook.settingsURL.deletingLastPathComponent().path)
-        if agentOn && hasClaude && !Hook.isInstalled(command: hookCommand) { DispatchQueue.main.async { self.setUpClaude() } }
+        if agentOn && hasClaude && !Hook.isConnected { DispatchQueue.main.async { self.setUpClaude() } }
     }
-
-    // The hook is this app run with --hook, so it works without Python or a copy of the repo.
-    private var hookCommand: String { "\"\(Bundle.main.executablePath ?? "/Applications/Typesong.app/Contents/MacOS/Typesong")\" --hook" }
 
     @objc private func setUpClaude() {
         NSApp.activate(ignoringOtherApps: true)
+        guard Hook.command() != nil else {
+            let move = NSAlert()
+            move.messageText = "Move Typesong to Applications first"
+            move.informativeText = Hook.moveFirst
+            move.runModal()
+            return
+        }
         let ask = NSAlert()
         ask.messageText = "Connect Claude Code to Typesong?"
         ask.informativeText = "Typesong will add a few hooks to ~/.claude/settings.json so Claude Code can tell it when it's working, using tools and done. Your other settings stay as they are, and a backup is saved next to the file.\n\nChats you start after this will play. Chats already open need a restart."
@@ -222,7 +226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         guard ask.runModal() == .alertFirstButtonReturn else { return }
         let done = NSAlert()
         do {
-            _ = try Hook.install(command: hookCommand)
+            try Hook.connect()
             done.messageText = "Claude Code is connected"
             done.informativeText = "Start a new Claude Code chat and it will play while it works."
         } catch {
@@ -388,7 +392,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             menu.addItem(agent)
         }
         if agentOn && !storeEdition {
-            let setUp = Hook.isInstalled(command: hookCommand)
+            let setUp = Hook.isConnected
             let setup = item(setUp ? "Claude Code is connected ✓" : "Connect Claude Code…", #selector(setUpClaude))
             setup.indentationLevel = 1
             menu.addItem(setup)
@@ -569,6 +573,11 @@ if CommandLine.arguments.contains("--hook") {   // the store edition has no agen
     if storeEdition { exit(0) }
     Hook.run()
 }   // Claude Code hook mode: no UI, exits right away
+
+if !storeEdition, CommandLine.arguments.contains("--connect-claude") {   // the menu's Connect, without the windows
+    do { try Hook.connect(); print("connected: \(Hook.command() ?? "")"); exit(0) }
+    catch { print("connect failed: \(error.localizedDescription)"); exit(1) }
+}
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
