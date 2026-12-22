@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 IDENTITY="${TYPESONG_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)}"
 IDENTITY="${IDENTITY:--}"
 BUNDLE_ID="com.miguelmendoza.typesong"
-VERSION="${TYPESONG_VERSION:-0.1.1}"
+VERSION="${TYPESONG_VERSION:-0.1.2}"
 BUILD_NUMBER="${TYPESONG_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"   # release.sh passes the commit's time, so a rebuild matches
 APP="build/Typesong.app"
 
