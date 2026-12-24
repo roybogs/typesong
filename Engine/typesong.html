@@ -59,6 +59,8 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
 .tipline{font-size:13px;color:var(--muted);margin:-12px 0 0}
 .tipline a{color:var(--accent);font-weight:600;text-decoration:none}
 .tipline a:hover,.tipline a:focus-visible{text-decoration:underline}
+.store .hud,.store .label{text-transform:none;letter-spacing:0}   /* Mac App Store edition: plain labels */
+.store .label{font:600 14px/1 Figtree,system-ui,sans-serif}
 @media (prefers-reduced-motion: reduce){.meter,.pill i{transition:none}}
 </style>
 
@@ -69,6 +71,7 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
       <p class="lede">Start typing and the music starts with you. Every key plays a note tuned to the chord underneath, the spacebar keeps the beat, and your speed sets the energy. Stop typing and it settles.</p>
     </div>
     <div class="group">
+      <button id="allow" hidden>Allow Input Monitoring…</button>
       <button class="primary" id="demo">Play the demo</button>
       <button id="mute" aria-pressed="false">Mute</button>
     </div>
@@ -135,6 +138,7 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
 (() => {
   const TIP_URL = window.TYPESONG_STORE ? '' : 'https://ko-fi.com/typesong';   // the tip jar (Ko-fi); none in the Mac App Store edition
   const $ = id => document.getElementById(id);
+  const store = !!window.TYPESONG_STORE;   // the Mac App Store edition shows less text
   const hz = m => 440*Math.pow(2,(m-69)/12);
   const pc = m => ((m%12)+12)%12;
 
@@ -902,6 +906,7 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
   const INST = {piano:'Piano', guitar:'Guitar', kalimba:'Kalimba', synth:'Synth'};
   function renderMeta(){
     $('meta').textContent = style.id==='haze' ? `${style.key} · ${eVoice==='hum'?'Hum':'Glass'}` : style.id==='ambient' ? `${style.key} · Bells` : style.bed==='noise' ? `${NOISE[noiseColor].name} noise · steady` : style.free ? `${style.key} · ${INST[instrument]}` : style.quant ? `${style.key} · ${style.bpm} BPM` : `${style.key} · instant`;
+    if (store) $('meta').textContent = $('meta').textContent.replace(/ · (.*)/, (_, x) => x.endsWith('BPM') ? ', '+x : '');   // the rest repeats the buttons below
     $('chord').textContent = style.free ? style.prog[freeIdx%style.prog.length].name : style.prog[0].name;
   }
   const HAZE_HINT = {
@@ -922,6 +927,11 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
       : 'Noise: a steady bed for focus. Pick white, pink or brown. Each key is a soft breath of the same noise.';
     $('styleHint').textContent = style.hint;
     $('legend').innerHTML = style.legend.map(([k2,v])=>`<div><kbd>${k2}</kbd> ${v}</div>`).join('') + '<div><kbd>shift</kbd> capitals play louder</div>';
+    if (store){   // the key list already describes the sound; Deep brown is the one sound where keys play nothing
+      const silent = style.id==='noise' && noiseColor==='deep';
+      $('legend').hidden = silent; $('styleHint').hidden = !silent;
+      $('styleHint').textContent = 'Keys stay silent in Deep brown.';
+    }
     renderMeta();
     if (ctx) lp.frequency.setTargetAtTime(style.lp, now(), 0.1);
     try { localStorage.setItem('typesong-style', k); } catch(e){}
@@ -1257,7 +1267,17 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
     document.querySelector('.lede').textContent = window.TYPESONG_PLATFORM==='windows'
       ? 'Typing anywhere on your PC plays Typesong. Pick a style here or from the tray icon. Keys only become notes and are never recorded.'
       : 'Typing anywhere on your Mac plays Typesong. Pick a style here or from the menu bar. Password fields are never heard.';
+    if (store){
+      document.documentElement.classList.add('store');
+      document.querySelector('.lede').textContent = 'Type in any app and it plays.';
+      document.querySelector('.privacy').textContent = 'Typesong hears only which key you press and when. Nothing you type is saved or sent, and macOS hides password fields from it.';
+      $('allow').onclick = () => { try { window.webkit.messageHandlers.typesong.postMessage({type:'allow'}); } catch(e){} };
+    }
     window.typesongHost = {
+      setAllowed: ok => {   // store edition: whether macOS lets the app hear keys
+        $('allow').hidden = ok;
+        document.querySelector('.lede').textContent = ok ? 'Type in any app and it plays.' : 'Typesong needs Input Monitoring to play as you type.';
+      },
       key: (ch, kind) => { userTyped(); input(ch, kind); },
       setStyle: k => { if (!STYLES[k] || k==='haze') return; const b=document.querySelector(`#styles button[data-style="${k}"]`); if (b) b.click(); },
       setMuted,

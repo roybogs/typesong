@@ -129,6 +129,7 @@ ARCHS="$(lipo -archs "$APP/Contents/MacOS/Typesong")"
 [[ "$(plutil -extract LSApplicationCategoryType raw "$APP/Contents/Info.plist")" == public.app-category.music ]] || fail "The app has no store category."
 [[ -f "$APP/Contents/embedded.provisionprofile" ]] || fail "The provisioning profile is not embedded."
 [[ -f "$APP/Contents/Resources/fonts/fonts.css" ]] || fail "The fonts are not in the app."
+[[ -f "$APP/Contents/Resources/PrivacyInfo.xcprivacy" ]] || fail "The privacy manifest is not in the app."
 ENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null || true)"
 for k in com.apple.security.app-sandbox com.apple.security.network.client com.apple.application-identifier; do
   [[ "$ENTS" == *"$k"* ]] || fail "The app was signed without $k."

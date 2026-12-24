@@ -52,7 +52,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Playing music as you type")
         buildWindow()
         buildStatusItem()
-        if !selfTest { startListening() }          // the self-test never triggers the permission prompt
+        if storeEdition { NSApp.mainMenu = Self.storeMainMenu() }
+        if !selfTest {                             // the self-test never triggers the permission prompt
+            if storeEdition && !CGPreflightListenEventAccess() && !UserDefaults.standard.bool(forKey: "introShown") { introduce() }
+            else { startListening() }
+        }
         if !storeEdition {
             agentServer = AgentServer { [weak self] event in self?.agentEvent(event) }
             codex = CodexWatcher { [weak self] event in self?.codexEvents += 1; self?.agentEvent(event) }
@@ -108,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         js("typesongHost.setAgentScope('\(agentScope)')")
         if muted { js("typesongHost.setMuted(true)") }               // the app's mute wins over a freshly (re)loaded page
         if window.isVisible { js("typesongHost.setVisible(true)") }
+        refreshIcon()
         pendingAgent.forEach(agentEvent); pendingAgent.removeAll()
         if CommandLine.arguments.contains("--selftest") { runSelfTest() }
     }
@@ -133,6 +138,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             if pageReady, let m = body["muted"] as? Bool { muted = m }   // while loading, the page doesn't know the app's mute yet
             if !storeEdition, let t = body["tipURL"] as? String { tipURL = Self.safeLink(t) }
             refreshIcon()
+        case "allow":
+            openPermissions()
         case "openURL":
             if let t = body["url"] as? String, let url = Self.safeLink(t) { NSWorkspace.shared.open(url) }
         case "audioReset":
@@ -237,6 +244,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         done.runModal()
     }
 
+    // MARK: First run (store edition)
+
+    // Says what the keyboard permission is for before macOS asks for it, over the window, so the app is visibly open.
+    private func introduce() {
+        showWindow()
+        let intro = NSAlert()
+        intro.messageText = "Typesong plays a note for each key you press"
+        intro.informativeText = "To hear your keys in other apps, it needs Input Monitoring. Typesong hears only which key and when. Nothing you type is saved or sent."
+        intro.addButton(withTitle: "Continue")
+        intro.beginSheetModal(for: window) { [weak self] _ in
+            UserDefaults.standard.set(true, forKey: "introShown")
+            self?.startListening()
+        }
+    }
+
+    // While the window is open the app has a menu bar of its own; without this, ⌘W and ⌘Q do nothing there.
+    private static func storeMainMenu() -> NSMenu {
+        let bar = NSMenu()
+        func add(_ title: String, _ items: [(String, Selector, String)]) {
+            let menu = NSMenu(title: title)
+            for (name, action, key) in items { menu.addItem(withTitle: name, action: action, keyEquivalent: key) }
+            let top = NSMenuItem()
+            top.submenu = menu
+            bar.addItem(top)
+        }
+        add("Typesong", [("About Typesong", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+                         ("Hide Typesong", #selector(NSApplication.hide(_:)), "h"),
+                         ("Quit Typesong", #selector(NSApplication.terminate(_:)), "q")])
+        add("Window", [("Close", #selector(NSWindow.performClose(_:)), "w"),
+                       ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
+        return bar
+    }
+
     // MARK: Keyboard listener
 
     private func startListening() {
@@ -330,6 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // ♪ = your typing plays (agent music may be on too) · ♪ with a sparkle = only agent music, typing paused ·
     // mute = muted, or nothing can play · triangle = typing is on but keyboard permission is missing.
     private func refreshIcon() {
+        if storeEdition { js("typesongHost.setAllowed(\(tap != nil))") }
         guard let button = statusItem?.button else { return }
         if muted || (paused && !agentOn) {
             button.image = NSImage(systemSymbolName: "speaker.slash", accessibilityDescription: "Typesong muted")
@@ -371,13 +412,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         else if paused { status = "Paused" }
         else if muted { status = "Muted" }
         else { status = "Listening · \(styles.first { $0.key == currentStyle }?.title ?? currentStyle)" }
-        let header = NSMenuItem(title: status, action: nil, keyEquivalent: "")
-        header.isEnabled = false
-        menu.addItem(header)
-        menu.addItem(.separator())
+        if !storeEdition {   // the store edition's items already say each of these
+            let header = NSMenuItem(title: status, action: nil, keyEquivalent: "")
+            header.isEnabled = false
+            menu.addItem(header)
+            menu.addItem(.separator())
+        }
 
         if tap == nil {
-            menu.addItem(item("Grant Input Monitoring…", #selector(openPermissions)))
+            menu.addItem(item(storeEdition ? "Allow Input Monitoring…" : "Grant Input Monitoring…", #selector(openPermissions)))
             menu.addItem(.separator())
         }
 
@@ -385,7 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         mute.keyEquivalent = "m"
         mute.keyEquivalentModifierMask = [.command, .option, .control]
         menu.addItem(mute)
-        menu.addItem(item(paused ? "Resume listening to my typing" : "Pause listening to my typing", #selector(togglePause)))
+        menu.addItem(item((paused ? "Resume listening" : "Pause listening") + (storeEdition ? "" : " to my typing"), #selector(togglePause)))
         if !storeEdition {
             let agent = item("Agent music (Beta)", #selector(toggleAgent))
             agent.state = agentOn ? .on : .off
@@ -422,7 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         styleItem.submenu = styleMenu
         menu.addItem(styleItem)
 
-        menu.addItem(item("Show Typesong window", #selector(showWindowAction)))
+        menu.addItem(item(storeEdition ? "Show window" : "Show Typesong window", #selector(showWindowAction)))
         if !storeEdition, tipURL != nil { menu.addItem(item("Leave a tip ♥", #selector(openTip))) }
         menu.addItem(.separator())
         menu.addItem(item("Quit Typesong", #selector(quit)))
@@ -494,7 +537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         js("typesongHost.setVisible(true)")
         // A saved size only counts if it's a real window size; the hidden window is parked at 2×2.
         let saved = UserDefaults.standard.string(forKey: "windowFrame").map(NSRectFromString).flatMap(Self.usableFrame)
-        window.setFrame(saved ?? NSRect(x: 0, y: 0, width: 920, height: 780), display: false)
+        window.setFrame(saved ?? NSRect(x: 0, y: 0, width: 920, height: storeEdition ? 690 : 780), display: false)
         if saved == nil { window.center() }
         window.makeKeyAndOrderFront(nil)
         if #available(macOS 14.0, *) { NSApp.activate() }

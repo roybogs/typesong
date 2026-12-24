@@ -30,6 +30,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Typesong"
 cp desktop/src-tauri/icons/icon.icns "$APP/Contents/Resources/AppIcon.icns"   # same logo as Windows/Linux
+cp scripts/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 
 # The engine is the same page as the web version; give it a real document shell and charset.
 # The store edition loads its fonts from the app itself (Engine/fonts, OFL licensed), so it makes no web requests.
