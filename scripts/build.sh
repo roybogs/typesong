@@ -81,6 +81,7 @@ PLIST
 # The store edition carries its provisioning profile (TYPESONG_PROFILE) and sandbox entitlements
 # (TYPESONG_ENTITLEMENTS); both are passed in by appstore.sh.
 [[ -n "${TYPESONG_PROFILE:-}" ]] && cp "$TYPESONG_PROFILE" "$APP/Contents/embedded.provisionprofile"
+chmod -R a+rX "$APP"   # the profile is private to its owner; Apple rejects an app other users cannot read
 ENT_ARGS=()
 [[ -n "${TYPESONG_ENTITLEMENTS:-}" ]] && ENT_ARGS=(--entitlements "$TYPESONG_ENTITLEMENTS")
 
