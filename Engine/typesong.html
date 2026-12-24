@@ -1042,7 +1042,8 @@ kbd{font:500 12px/1 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:6px;
     }
     if (bandOn && ctx && style.quant){
       const beat = Math.floor((now()-t0)/(sd()*4));
-      for (let b=0;b<4;b++){ g2.fillStyle = b===((beat%4)+4)%4 ? (dark?'rgba(255,255,255,.5)':'rgba(20,30,60,.45)') : (dark?'rgba(255,255,255,.12)':'rgba(20,30,60,.1)'); g2.fillRect(W/2-34+b*18, H-22, 10, 4); }
+      const y = $('caption').hidden ? H-22 : H-50;   // above the demo's text, not through it
+      for (let b=0;b<4;b++){ g2.fillStyle = b===((beat%4)+4)%4 ? (dark?'rgba(255,255,255,.5)':'rgba(20,30,60,.45)') : (dark?'rgba(255,255,255,.12)':'rgba(20,30,60,.1)'); g2.fillRect(W/2-34+b*18, y, 10, 4); }
     }
     const L = dark?62:46, S=70;
     for (let i=parts.length-1;i>=0;i--){
