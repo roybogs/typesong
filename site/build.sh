@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 URL="https://roybogs.github.io/typesong"
 DESC="Turns your typing into music. Every key plays a note in key, the spacebar keeps the beat, and your speed sets the energy. Free and open source."
 rm -rf _site && mkdir -p _site
-cp site/og.jpg site/icon.png _site/
+cp site/og.jpg site/icon.png site/privacy.html site/support.html _site/
 {
   cat <<HEAD
 <!doctype html>
